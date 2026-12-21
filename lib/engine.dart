@@ -10,7 +10,7 @@ import "package:threshold_recovery/src/memory.dart" as memory;
 
 export "src/memory.dart" show zeroize;
 
-part "src/cake_share.dart";
+part "src/recovery_share.dart";
 part "src/shamir_gf256.dart";
 
 /// Largest UTF-8 label accepted for new shares. A share with this label still

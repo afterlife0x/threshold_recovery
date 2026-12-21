@@ -77,14 +77,14 @@ final class RecoveryShare {
 
   factory RecoveryShare.fromBytes(Uint8List bytes) {
     if (bytes.length < 70 || bytes[0] != 1) {
-      throw const FormatException("Invalid .cake header");
+      throw const FormatException("Invalid share header");
     }
     final size = ByteData.sublistView(bytes).getUint16(4, Endian.big);
     if (bytes.length != 70 + size ||
         !_validParameters(bytes[2], bytes[3]) ||
         bytes[1] < 1 ||
         bytes[1] > bytes[3]) {
-      throw const FormatException("Invalid .cake fields");
+      throw const FormatException("Invalid share fields");
     }
     final labelBytes = Uint8List.sublistView(bytes, 6, 6 + size);
     // Utf8Decoder discards a leading BOM. Preserve it as label data.

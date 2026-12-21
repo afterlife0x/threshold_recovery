@@ -1,6 +1,10 @@
 # Threshold Recovery
 
-Dart SDK preview 0.1.0-dev.1. This package splits one 32-byte value and recovers it after checking an independently supplied identity. The SDK has no storage, UI, wallet or network dependency. Use synthetic data while this implementation is under review.
+Threshold Recovery is a Dart library for splitting a 32-byte secret into shares and recovering it after an identity check. The host supplies the expected identity, key derivation, export protection and storage. Use synthetic data with this development preview.
+
+The [Cake Wallet walkthrough](docs/cake-wallet.md) shows how the integrated [afterlife0x fork](https://github.com/afterlife0x/cake_wallet/tree/main) uses the library in Guardians.
+
+For a reviewer's reading order, see the [code map](CODE-MAP.md) and the [audit guide](AUDIT.md).
 
 ## First run
 
@@ -48,8 +52,16 @@ python3 tool/verify.py
 
 The [verification script](tool/verify.py) resolves the lockfile and runs analysis, formatting, examples and contracts in the Dart VM and as compiled executables. Node with Web Crypto runs the JavaScript build. This test host is separate from a real browser. See [contributing](CONTRIBUTING.md) for prerequisites. Use `--offline` with populated caches.
 
-## Reference apps
+## Use in another project
 
-[Cake Wallet adapter](https://github.com/afterlife0x/cake_wallet/tree/integration/all/packages/cake_recovery_engine) · [Cupcake Guardians example](https://github.com/afterlife0x/cupcake/tree/feature/guardian-custody) · [Combined demo](https://github.com/afterlife0x/cake_wallet/tree/integration/all)
+For a local checkout next to your app, add this to its `pubspec.yaml`.
 
-These are community reference integrations. Each app supplies its own user consent, storage and device lifecycle. The SDK runs without either checkout. For development, point a path dependency at this directory or pin the reviewed Git commit. Publication to pub.dev is disabled.
+```yaml
+dependencies:
+  threshold_recovery:
+    path: ../threshold_recovery
+```
+
+Run `dart pub get`. Follow the [public API](#public-api) to connect key derivation and identity verification to your wallet.
+
+For a shared checkout, use a Git dependency pinned to the reviewed commit. Publication to pub.dev is disabled.
