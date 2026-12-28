@@ -6,7 +6,8 @@ contract suite first. Survivors also run the native memory test, or the
 JavaScript build when the fault is in the browser backend.
 
 accepted.txt explains the faults that change nothing. Each line there covers one
-survivor. Any other makes this program fail: add a test for it, or an explanation if none is possible.
+survivor. Any other makes this program fail: add a test for it, or an explanation
+if none is possible.
 """
 import argparse
 import collections

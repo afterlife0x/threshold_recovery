@@ -141,7 +141,7 @@ injection and the fuzzer with new seeds.
 | `verify.py` | Passes in the VM, as a native executable and as JavaScript |
 | Fault injection | 573 faults: 518 detected, 28 do not compile, 27 explained in `accepted.txt`, none unexplained |
 | Fuzzing, 3 seeds of 60 seconds | 3,071,676 files and 731,352 sets: no undocumented error, no wrong key |
-| Timing, 6 seconds for each function | \|t\| of 1.8 or less for the library, 10,236 for the control that leaks on purpose |
+| Timing, 6 seconds for each function | \|t\| of 1.7 or less for the library and 0.1 for the control without a leak. The one that leaks on purpose gives 35,385 |
 | Memory search | 12 of 12 runs find nothing. With the working buffers in the managed heap, 5 of 6 runs find copies |
 | One random bit flipped while sharing | `split` stops in 2000 of 2000 runs |
 | Official SLIP-39 vectors | The digest of all 15 valid vectors is right when computed with this arithmetic |

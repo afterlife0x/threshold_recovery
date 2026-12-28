@@ -1,6 +1,8 @@
 // Looks for run times that depend on secrets, with the fixed-versus-random test
 // of dudect (Reparaz, Balasch and Verbauwhede, 2017). A value of |t| above 4.5
-// is evidence of a leak. The control leaks on purpose, so it must show one.
+// is evidence of a leak. One control leaks on purpose and must show it. The
+// other compares equal kinds of input and must not.
+//
 // Run it alone on an idle computer. The argument is the number of seconds for
 // each function, and more seconds find smaller leaks:
 //
@@ -13,11 +15,8 @@ import 'package:threshold_recovery/src/gf256.dart';
 import 'package:threshold_recovery/src/hedged_random.dart';
 import 'package:threshold_recovery/src/sha256.dart';
 
-final random = Random(1);
+final random = Random();
 var sink = 0;
-
-Uint8List bytes(int length) =>
-    Uint8List.fromList(List.generate(length, (_) => random.nextInt(256)));
 
 /// A cheap generator, so that only the code under test takes time.
 final class _Cheap implements Random {
@@ -48,24 +47,37 @@ double welch(List<int> a, List<int> b) {
   return (ma - mb).abs() / sqrt(error(a, ma) + error(b, mb));
 }
 
-/// Largest |t| of [run] between fixed and random inputs, over three cutoffs
-/// that drop measurements disturbed by the system.
-double measure(String name, int length, void Function(Uint8List) run) {
-  final clock = Stopwatch()..start();
-  final inputs = [
-    for (var i = 0; i < 64; i++) i.isEven ? Uint8List(length) : bytes(length),
-  ];
-  // Always at the same address, which could make a difference by itself.
+/// Largest |t| of [run] between inputs of zeros and random ones, over three
+/// cutoffs that drop measurements disturbed by the system. With [alike] both
+/// kinds are random, so there is nothing to find.
+///
+/// Every measurement has a new input in a random place. With a fixed collection
+/// each input has tiny differences of its own, which add up to a false alarm
+/// after millions of measurements.
+double measure(String name, int length, void Function(Uint8List) run,
+    {bool alike = false}) {
+  const slots = 512;
+  final inputs = Uint8List(slots * 256);
+  final isFixed = List.filled(slots, false);
   final current = Uint8List(length);
   final fixed = <int>[];
   final varied = <int>[];
-  for (var i = 0; clock.elapsedMilliseconds < seconds * 1000; i++) {
-    final which = random.nextInt(64);
-    current.setAll(0, inputs[which]);
-    final start = clock.elapsedTicks;
-    run(current);
-    final ticks = clock.elapsedTicks - start;
-    if (i > 5000) (which.isEven ? fixed : varied).add(ticks);
+  final clock = Stopwatch()..start();
+  for (var batch = 0; clock.elapsedMilliseconds < seconds * 1000; batch++) {
+    for (var slot = 0; slot < slots; slot++) {
+      isFixed[slot] = random.nextBool();
+      for (var i = 0; i < length; i++) {
+        final byte = random.nextInt(256);
+        inputs[slot * 256 + i] = isFixed[slot] && !alike ? 0 : byte;
+      }
+    }
+    for (var slot = 0; slot < slots; slot++) {
+      current.setRange(0, length, inputs, slot * 256);
+      final start = clock.elapsedTicks;
+      run(current);
+      final ticks = clock.elapsedTicks - start;
+      if (batch > 10) (isFixed[slot] ? fixed : varied).add(ticks);
+    }
   }
   final sorted = [...fixed, ...varied]..sort();
   var worst = 0.0;
@@ -98,16 +110,18 @@ void main(List<String> args) {
   final value = Uint8List(32);
   final shares = Uint8List(96);
   final line = Interpolation(Uint8List.fromList([1, 2, 3]));
+  void interpolate(Uint8List v) {
+    line.evaluate(v, value);
+    sink ^= value[0];
+  }
+
   final results = [
     measure('multiply', 256, (v) {
       for (final byte in v) {
         sink ^= multiply(byte, 7) ^ multiply(7, byte);
       }
     }),
-    measure('interpolation', 96, (v) {
-      line.evaluate(v, value);
-      sink ^= value[0];
-    }),
+    measure('interpolation', 96, interpolate),
     measure('sharing', 32, (v) {
       final cheap = _Cheap();
       sharePoints(v, 3, 3, () => cheap.nextInt(256), shares);
@@ -125,13 +139,14 @@ void main(List<String> args) {
       hedged.dispose();
     }),
   ];
+  final quiet = measure('control without a leak', 96, interpolate, alike: true);
   final control = measure('control that leaks: branching multiply', 256, (v) {
     for (final byte in v) {
       sink ^= branchingMultiply(7, byte);
     }
   });
-  if (!(control > 4.5)) {
-    print('The control was not detected, so this run proves nothing');
+  if (!(control > 4.5 && quiet <= 4.5)) {
+    print('A control failed, so this run proves nothing');
     exitCode = 2;
   } else if (!results.every((t) => t <= 4.5)) {
     print('A run time may depend on secrets. Repeat on an idle computer');
