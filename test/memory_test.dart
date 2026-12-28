@@ -193,20 +193,46 @@ Uint8List _key() {
 }
 
 /// Splits a new key and moves the files out of reach of the collector.
-Future<(List<Uint8List>, Uint8List, List<Uint8List>)> _backup() async {
+Future<(List<Uint8List>, Uint8List, List<Uint8List>)> _backup(
+    int version) async {
   final key = _key();
   final identity = _identity(key);
   final traces = _traces(key, key: true);
-  final files =
-      await ThresholdRecovery.split(secret: key, threshold: 3, total: 5);
+  final files = await ThresholdRecovery.split(
+      secret: key, threshold: 3, total: 5, formatVersion: version);
+  final size = version == 1 ? 32 : 97;
+  final points = _native(3 * size);
   final moved = <Uint8List>[];
   for (final file in files) {
     moved.add(_native(file.length)..setAll(0, file));
     zeroize(file);
   }
-  for (final file in moved) {
-    traces.addAll(_traces(file, from: file.length - 64));
+  for (final (i, file) in moved.indexed) {
+    final start = file.length - 32 - size;
+    for (var from = start; from < start + size - 1; from += 32) {
+      traces.addAll(_traces(file, from: from));
+    }
+    if (i < 3) {
+      points.setAll(i * size, Uint8List.sublistView(file, start, start + size));
+    }
   }
+  if (version == 2) {
+    // What the polynomials hide, and the random seed inside it.
+    final payload = _native(size);
+    Interpolation(Uint8List.fromList([1, 2, 3])).evaluate(points, payload);
+    final seed = _native(32);
+    sha256([Uint8List.sublistView(payload, 32), Uint8List(4)], seed);
+    for (var i = 0; i < 32; i++) {
+      seed[i] ^= payload[i];
+    }
+    traces.addAll(_traces(seed));
+    for (final from in [0, 32, 64]) {
+      traces.addAll(_traces(payload, from: from));
+    }
+    zeroize(payload);
+    zeroize(seed);
+  }
+  zeroize(points);
   return (moved, identity, traces);
 }
 
@@ -224,8 +250,8 @@ Future<void> _expectMismatch(Future<Object> Function() body) async {
   throw StateError('Another identity was accepted');
 }
 
-Future<void> _publicApi() async {
-  final (files, identity, traces) = await _backup();
+Future<void> _publicApi(int version) async {
+  final (files, identity, traces) = await _backup(version);
   for (final file in files.skip(3)) {
     ThresholdRecovery.inspect(file);
     file[file.length - 1] ^= 1;
@@ -246,13 +272,13 @@ Future<void> _publicApi() async {
     ThresholdRecovery.recover,
     ThresholdRecovery.recoverRobust,
   ]) {
-    final (files, _, traces) = await _backup();
+    final (files, _, traces) = await _backup(version);
     await _expectMismatch(() => recover(
         files: files, expectedPublicKey: identity, derivePublicKey: _identity));
     _expectNone('a rejected recovery', traces);
   }
 
-  final (some, _, someTraces) = await _backup();
+  final (some, _, someTraces) = await _backup(version);
   some.last[0] = 0;
   try {
     await ThresholdRecovery.recover(
@@ -262,8 +288,8 @@ Future<void> _publicApi() async {
     _expectNone('a recovery with an unreadable file', someTraces);
   }
 
-  final (good, goodIdentity, goodTraces) = await _backup();
-  final (other, _, otherTraces) = await _backup();
+  final (good, goodIdentity, goodTraces) = await _backup(version);
+  final (other, _, otherTraces) = await _backup(version);
   final robust = await ThresholdRecovery.recoverRobust(
       files: [good[0], other[1], good[2], good[3], good[4]],
       expectedPublicKey: goodIdentity,
@@ -280,6 +306,7 @@ Future<void> _publicApi() async {
       secret: wrong,
       threshold: 3,
       total: 5,
+      formatVersion: version,
       expectedPublicKey: identity,
       derivePublicKey: _identity));
   _expectNone('a rejected split', wrongTraces);
@@ -349,7 +376,8 @@ Future<void> main() async {
     throw StateError('The scanner misses something: $seen');
   }
 
-  await _publicApi();
+  await _publicApi(1);
+  await _publicApi(2);
   _internals();
   print('PASS no secret or share survives in memory');
 }

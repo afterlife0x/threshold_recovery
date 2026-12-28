@@ -33,14 +33,16 @@ test can replace that. Everything below can be repeated with the commands in
 - **Anyone with enough shares has the key.** Making new shares does not revoke the
   old ones. After a leak, move the funds to a new key.
 - **A checksum is not a signature.** It finds accidents. Anyone can write a share
-  with a correct checksum. Only the expected identity tells a real key from another
-  one, so `RecoveryEngine.combineShares` alone is not enough: a single dishonest
-  holder can shift its result by a chosen amount without being noticed.
+  with a correct checksum. In format 1 a single dishonest holder can shift the
+  result of `RecoveryEngine.combineShares` by a chosen amount without being
+  noticed. In format 2 that takes as many holders as the threshold. Only the
+  expected identity tells a real key from another one.
 - **Format 1 leaks in proportion.** The first half of enough shares gives the first
   half of the key, and one suitable bit of each gives one bit. Treat a partly
-  visible share as a lost one.
+  visible share as a lost one. Format 2 reveals nothing useful while 16 bytes stay
+  unknown.
 - **Format 1 does not name the backup.** Shares of two backups with the same
-  parameters and label only fail at the identity check.
+  parameters and label only fail at the identity check. Format 2 names the file.
 - **Labels are public and unauthenticated.** They may contain control or
   direction characters. Escape and shorten them before display.
 - **The device.** Malware, screenshots, the clipboard, logs, swap files, power or
@@ -63,7 +65,7 @@ other byte buffers.
 
 ## Reading order
 
-About 1000 lines of code. No package is needed at run time.
+About 1100 lines of code. No package is needed at run time.
 
 1. **Arithmetic, `lib/src/gf256.dart`.** `multiply` always runs eight rounds with
    masks: no branch and no table depends on a secret. `inverse` is a fixed ladder.
@@ -81,10 +83,13 @@ About 1000 lines of code. No package is needed at run time.
    behind. `zeroize` calls the C library, which the compiler cannot optimize away.
    No such buffer may leave the SDK: it is freed when its isolate ends, even if the
    host has passed it on.
-5. **File format, `lib/src/recovery_share.dart`.** `fromBytes` is the parser for
+5. **Encoding, `lib/src/oaep.dart`.** EME-OAEP of RFC 8017 on the 32-byte secret,
+   with the header as its label. Secrecy below the threshold does not depend on it.
+6. **File format, `lib/src/recovery_share.dart`.** Read it next to the
+   [format description](docs/format.md). `fromBytes` is the parser for
    hostile input. Index zero must stay impossible: such a share would choose the
    secret by itself.
-6. **Flow, `lib/src/engine.dart` and `lib/src/facade.dart`.** Follow
+7. **Flow, `lib/src/engine.dart` and `lib/src/facade.dart`.** Follow
    `splitSecret`, `combineShares` and `combineRobust`, and look at every `finally`.
    `_search` and `lib/src/choices.dart` decide which combinations are tried. They
    never decide what is right: only `verifyReconstructedSecret` does.
@@ -96,7 +101,10 @@ About 1000 lines of code. No package is needed at run time.
 | All 65,536 products and 255 inverses match an independent long division | `core_contract.dart`, `_field` |
 | One share of two is uniform for every secret byte, coefficient and index | `core_contract.dart`, `_perfectSecrecy` |
 | `split` really uses random polynomials of full degree | `split_contract.dart`, which rebuilds the coefficients from the files |
-| Every sufficient subset gives the same key, up to 255 of 255 | `format_contract.dart` |
+| Every sufficient subset gives the same key, up to 255 of 255, in both formats | `format_contract.dart` |
+| Files written by the SDK can be read by a program that shares no code with it | `recover_test.py` |
+| The encoding of format 2 agrees with OpenSSL and refuses any changed bit | `core_contract.dart`, `_allOrNothing` |
+| Format 2 notices forged, mixed and relabelled shares without deriving a key | `hostile_contract.dart`, `_foreignShares` and `_formatTwo` |
 | Shares and vectors made by Trezor and Privy give the right result | `interop_contract.dart` |
 | SHA-256, HMAC and the hedging match published vectors and `package:crypto` | `core_contract.dart`, `_hashes` and `_hedging` |
 | Different keys and purposes get unrelated randomness even from a stuck generator | `core_contract.dart`, `_hedging` |
@@ -144,14 +152,15 @@ injection, the fuzzer with new seeds and the tests in Chrome and Firefox.
 | `verify.py` | Passes in the VM, as a native executable and as JavaScript |
 | `browser.py` | Passes in Chromium 159 as JavaScript and as WebAssembly |
 | `phone.py`, iOS 27.2 simulator, debug build | Passes, including the memory search |
-| `phone.py`, Android 15 emulator, release build for arm64 | Passes, including the memory search |
-| Fault injection | 576 faults: 520 detected, 29 do not compile, 27 explained in `accepted.txt`, none unexplained |
-| Fuzzing, 3 seeds of 55 seconds | 2,727,312 files and 649,244 sets: no undocumented error, no wrong key |
-| Timing, 6 seconds for each function | \|t\| of 1.7 or less for the library and 0.1 for the control without a leak. The one that leaks on purpose gives 35,385 |
-| Memory search | 12 of 12 runs find nothing. With the working buffers in the managed heap, 5 of 6 runs find copies |
-| One random bit flipped while sharing | `split` stops in 2000 of 2000 runs |
+| `phone.py`, Android 15 emulator, release build for arm64 | The tests pass in both formats. The memory search was only finished with the version before format 2 |
+| Fault injection | 681 faults: 615 detected, 31 do not compile, 35 explained in `accepted.txt`, none unexplained |
+| Fuzzing of both formats, 3 seeds of 55 seconds | 2,053,189 files and 513,723 sets: no undocumented error, no wrong key |
+| Timing, 6 seconds for each function | \|t\| of 1.8 or less for the library and 0.6 for the control without a leak. The one that leaks on purpose is told apart without any overlap |
+| Memory search, both formats | 12 of 12 runs find nothing. With the working buffers in the managed heap, 5 of 6 runs find copies |
+| One random bit flipped while sharing | `split` stops in 2000 of 2000 runs for each format |
 | Official SLIP-39 vectors | The digest of all 15 valid vectors is right when computed with this arithmetic |
-| Slowest search of `recoverRobust` | 0.7 seconds for 16 files, 18 seconds for 255, plus the key derivations |
+| Reader without the SDK, `tool/recover.py` | 50 recoveries of 10 backups, and it refuses the damaged, forged, mixed and impossible files |
+| Slowest search of `recoverRobust` | 0.4 seconds for 16 files and 1 second for 255. In format 1, 0.7 and 18 seconds plus the key derivations |
 
 Not tested: physical phones, Safari, and run times on other processors. The search
 for timing differences only covers the computer above. CI repeats the memory search

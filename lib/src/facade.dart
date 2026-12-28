@@ -2,13 +2,15 @@ part of "engine.dart";
 
 /// Public fields from a checksum-checked share. They do not prove its origin.
 /// Anyone can write the label: escape control and direction characters and
-/// limit its length before showing it.
+/// limit its length before showing it. All files of one backup have the same
+/// [backupId]. It is null in format 1, which cannot tell backups apart.
 typedef ShareInfo = ({
   int version,
   int index,
   int threshold,
   int total,
-  String label
+  String label,
+  String? backupId
 });
 
 abstract final class ThresholdRecovery {
@@ -21,7 +23,8 @@ abstract final class ThresholdRecovery {
         index: share.shareIndex,
         threshold: share.threshold,
         total: share.totalShares,
-        label: share.userLabel
+        label: share.userLabel,
+        backupId: share.backupId
       );
     } finally {
       share.dispose();
@@ -32,6 +35,8 @@ abstract final class ThresholdRecovery {
   ///
   /// Pass [expectedPublicKey] with [derivePublicKey] to refuse a secret that
   /// does not belong to the wallet before any share leaves the device.
+  ///
+  /// Use [formatVersion] 1 only while some reader does not know format 2 yet.
   static Future<List<Uint8List>> split({
     required Uint8List secret,
     required int threshold,
@@ -39,6 +44,7 @@ abstract final class ThresholdRecovery {
     String label = '',
     Uint8List? expectedPublicKey,
     PublicKeyDeriver? derivePublicKey,
+    int formatVersion = 2,
   }) async {
     if (derivePublicKey != null && expectedPublicKey == null) {
       memory.zeroize(secret);
@@ -50,6 +56,7 @@ abstract final class ThresholdRecovery {
         total,
         label,
         expectedPublicKey,
+        formatVersion,
         memory.secretBuffer);
     final files = <Uint8List>[];
     try {
