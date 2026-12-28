@@ -215,20 +215,20 @@ final class RecoveryEngine {
         // Sixteen shares have at most 12,870 combinations. Larger sets need more
         // work for each one, and forged files must not keep the host busy.
         final limit = maxAttempts ?? (members.length <= 16 ? 12870 : 2000);
-        untried |= combinations(members.length, t) > limit;
-        final found = _search(shares, members, t, expectedPublicKey, limit);
-        if (found != null) {
-          final good = found.agreeing;
+        final (:secret, :group) =
+            _search(shares, members, t, expectedPublicKey, limit);
+        if (secret != null) {
           return (
-            secret: _release(found.secret),
+            secret: _release(secret),
             rejected: [
               for (final (position, share) in shares.indexed)
                 if (!share._intact ||
-                    !good.any((g) => shares[g]._sameAs(share)))
+                    !group.any((g) => shares[g]._sameAs(share)))
                   position,
             ],
           );
         }
+        untried |= group.isEmpty && combinations(members.length, t) > limit;
       }
       if (enough) throw IdentityMismatch(untried: untried);
       if (supplied == 0) throw const InsufficientSharesException();
@@ -242,7 +242,9 @@ final class RecoveryEngine {
 
   /// Shares on one polynomial support each other. Tries the best supported
   /// secret first, so honest shares win whenever they are the largest group.
-  ({Uint8List secret, List<int> agreeing})? _search(
+  /// Without a match the group is empty, or holds all the shares if they agree
+  /// and there is nothing else to try.
+  ({Uint8List? secret, List<int> group}) _search(
     List<RecoveryShare> shares,
     List<int> members,
     int t,
@@ -280,7 +282,10 @@ final class RecoveryEngine {
         // than one of this size. No need to look at the other combinations.
         if (agreeing.length * 2 >= members.length + t) {
           if (matches(agreeing.sublist(0, t))) {
-            return (secret: secret, agreeing: agreeing);
+            return (secret: secret, group: agreeing);
+          }
+          if (agreeing.length == members.length) {
+            return (secret: null, group: agreeing);
           }
           groups[key] = const [];
         }
@@ -288,11 +293,11 @@ final class RecoveryEngine {
       for (var size = members.length; size >= t; size--) {
         for (final group in groups.values.where((g) => g.length == size)) {
           if (matches(group.sublist(0, t))) {
-            return (secret: secret, agreeing: group);
+            return (secret: secret, group: group);
           }
         }
       }
-      return null;
+      return (secret: null, group: const []);
     } finally {
       zeroize(points);
       if (!found) zeroize(secret);

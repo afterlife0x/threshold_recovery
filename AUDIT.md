@@ -139,8 +139,8 @@ injection and the fuzzer with new seeds.
 | Check | Result |
 |---|---|
 | `verify.py` | Passes in the VM, as a native executable and as JavaScript |
-| Fault injection | 573 faults: 518 detected, 28 do not compile, 27 explained in `accepted.txt`, none unexplained |
-| Fuzzing, 3 seeds of 60 seconds | 3,071,676 files and 731,352 sets: no undocumented error, no wrong key |
+| Fault injection | 576 faults: 520 detected, 29 do not compile, 27 explained in `accepted.txt`, none unexplained |
+| Fuzzing, 3 seeds of 55 seconds | 2,727,312 files and 649,244 sets: no undocumented error, no wrong key |
 | Timing, 6 seconds for each function | \|t\| of 1.7 or less for the library and 0.1 for the control without a leak. The one that leaks on purpose gives 35,385 |
 | Memory search | 12 of 12 runs find nothing. With the working buffers in the managed heap, 5 of 6 runs find copies |
 | One random bit flipped while sharing | `split` stops in 2000 of 2000 runs |

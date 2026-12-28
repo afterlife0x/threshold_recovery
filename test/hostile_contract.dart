@@ -352,6 +352,24 @@ Future<void> _robustRecovery() async {
           [for (var i = 1; i <= 5; i++) sampleShare(i, 3, 5, '', tag: 1)],
           derive: counting));
   check(derivations == 1 && !foreign.untried, 'no repeated derivations');
+  // Four agree and one does not, which leaves six other combinations.
+  derivations = 0;
+  await rejects<IdentityMismatch>(
+      'foreign and forged',
+      () => robust([
+            for (final i in [1, 2, 4, 8, 16])
+              sampleShare(i, 3, 16, '', tag: i == 16 ? 2 : 1),
+          ], derive: counting));
+  check(derivations == 7, 'foreign and forged: $derivations');
+  // Good files of another wallet are the usual mistake. As they all agree, one
+  // attempt settles it, however many combinations there are.
+  derivations = 0;
+  final large = await rejects<IdentityMismatch>(
+      'large foreign set',
+      () => robust([
+            for (var i = 1; i <= 255; i++) sampleShare(i, 100, 255, '', tag: 1),
+          ], derive: counting));
+  check(derivations == 1 && !large.untried, 'large foreign set');
 
   // The same file twice is harmless. Two versions of one index are not.
   derivations = 0;
@@ -371,11 +389,11 @@ Future<void> _robustRecovery() async {
   check(none.needed == null && none.supplied == null, 'no counts');
 
   // Large sets use random combinations instead of listing them all.
-  final large = await robust([
+  final random = await robust([
     for (var i = 1; i <= 60; i++)
       sampleShare(i, 30, 60, '', tag: i == 7 || i == 41 ? i : 0),
   ]);
-  check(same(large.rejected, [6, 40]), 'large set');
+  check(same(random.rejected, [6, 40]), 'large set');
   List<Uint8List> oneForged() => [
         sampleShare(1, 2, 3, '', tag: 1),
         sampleShare(2, 2, 3, ''),

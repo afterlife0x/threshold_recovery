@@ -16,6 +16,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -90,13 +91,18 @@ def main():
             return local.path
 
         def passes(command, marker, cwd):
+            process = subprocess.Popen(command, cwd=cwd, text=True, start_new_session=True,
+                                       stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
             try:
-                done = subprocess.run(command, cwd=cwd, capture_output=True, text=True, timeout=60)
+                output, _ = process.communicate(timeout=30)
             except subprocess.TimeoutExpired:
+                # The dart command runs in a child, which would go on forever.
+                os.killpg(process.pid, signal.SIGKILL)
+                process.communicate()
                 return False
-            if done.returncode == 254:
+            if process.returncode == 254:
                 return None  # Does not compile.
-            return done.returncode == 0 and marker in done.stdout
+            return process.returncode == 0 and marker in output
 
         def attempt(fault):
             relative, number, replacement, what = fault

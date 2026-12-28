@@ -4,8 +4,15 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 
 // Everything here is independent of the SDK, including the arithmetic: it
-// expands the binary polynomial and reduces it by long division.
-int product(int a, int b) {
+// expands the binary polynomial and reduces it by long division, once for every
+// pair, because some tests need millions of products.
+int product(int a, int b) => _products[a << 8 | b];
+
+final _products = Uint8List.fromList([
+  for (var pair = 0; pair < 65536; pair++) _divide(pair >> 8, pair & 255),
+]);
+
+int _divide(int a, int b) {
   var expanded = 0;
   for (var k = 0; k < 8; k++) {
     if ((b >> k).isOdd) expanded ^= a << k;
