@@ -5,6 +5,7 @@ import 'package:threshold_recovery/threshold_recovery.dart';
 
 import '../example/recover.dart' as demo;
 import 'format_contract.dart';
+import 'split_contract.dart';
 
 void check(bool ok) {
   if (!ok) throw StateError('Contract failed');
@@ -13,6 +14,7 @@ void check(bool ok) {
 Future<void> main() async {
   await demo.main();
   await formatContract();
+  await splitContract();
   // Frozen v1 encoding of f(x) = 0xff + 0x80 * x at 2 and 3 over GF(256).
   final known = Uint8List(32)..fillRange(0, 32, 255);
   final golden = await ThresholdRecovery.recover(

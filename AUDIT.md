@@ -111,6 +111,7 @@ The table pairs each property with an assertion or scenario.
 |---|---|
 | Every sufficient subset interpolates the same secret, for thresholds 2..5 of 5 (and for large sets 12/16, 128/255, 170/255, 255/255) | `test/format_contract.dart`: the `(t, n)` loop builds points by independent polynomial long division (`_product`, `_sample`), recovers every qualifying subset and asserts `'Recovery'` (result equals the 0..31 fixture). The run prints `PASS 57 independent v1 recoveries and input bounds` — the 57 counts exactly these recoveries. |
 | Recovery matches an independent reference implementation (not the SDK's own arithmetic) | `test/format_contract.dart`: `_product` reduces by long division against 0x11b, independent of `shamir_gf256.dart`. Reinforced by the frozen golden vector in `test/sdk_test.dart` ("Frozen v1 encoding of f(x) = 0xff + 0x80 * x"), two base64 v1 shares decoded to all-0xff. |
+| Split hides the secret behind random polynomials of full degree | `test/split_contract.dart`: rebuilds every coefficient from the written shares with independent arithmetic for 2/3, 3/5 and 5/9. The constant term must equal the secret; every higher coefficient must cover nearly all byte values, differ between degrees and change between runs. This cannot tell a secure generator from a statistically good insecure one: check `Random.secure()` in `_split` by reading. |
 | Surplus/inconsistent extra points are rejected | `test/format_contract.dart`: the `mismatch` set (third share built with `tag: 1`) is rejected with `CorruptShareException`, and `'Extra share cleanup'` asserts every input buffer was zeroed. The deriver is `throw`-only, proving rejection happens before identity derivation. |
 | Secret is consumed (zeroized) on split, including on failure; only the supplied view is wiped | `test/sdk_test.dart`: `check(key.every((b) => b == 0))` after each `split`. `test/format_contract.dart` input-bounds loop asserts `'Only the supplied view should be consumed'` — the sublist is zeroed while the surrounding guard bytes (73) are untouched. |
 | Input bounds are rejected with `ArgumentError` | `test/format_contract.dart`: secret sizes 31 and 33, threshold 1, threshold>total, total 256, label `maxLabelBytes + 1`, and lone surrogate `\ud800` each `_reject<ArgumentError>`. |
@@ -139,5 +140,6 @@ and `test/sdk_test.dart` three ways — in the Dart VM, as a compiled native
 executable (`dart compile exe`), and as compiled JavaScript (`dart compile js
 -O2`) under Node with a minimal Web Crypto shim — each checked for the completion
 marker so an async failure cannot pass silently. Add `--offline` to require
-pre-populated pub caches. CI runs the same script on Linux and macOS
+pre-populated pub caches. CI runs the same script on Linux and macOS,
+with the minimum supported Dart 3.5.0 and with stable
 (`.github/workflows/verify.yml`).

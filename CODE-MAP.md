@@ -50,13 +50,14 @@ threshold_recovery/
   test/
     sdk_test.dart           Public-API contract suite; prints "PASS threshold recovery contracts".
     format_contract.dart    Independent GF(256) fixtures (polynomial long division); 57 recoveries + input bounds.
+    split_contract.dart     Rebuilds split polynomials from the shares; checks degree, randomness, constant term.
     no_network.py           Static import-graph check: only an allow-listed set of packages/SDK libraries reachable.
 
   tool/
     verify.py               One-command checkout verifier (analyse, format, VM, compiled exe, JS/WebCrypto).
 
   .github/
-    workflows/verify.yml    CI running tool/verify.py on ubuntu-24.04 and macos-latest with Node 24.
+    workflows/verify.yml    CI running tool/verify.py on ubuntu-24.04 and macos-latest with Dart 3.5.0, stable Dart and Node 24.
 ```
 
 ## Generated versus hand-written
