@@ -118,9 +118,10 @@ abstract final class ThresholdRecovery {
   /// damaged file or dishonest guardian cannot block a recovery.
   ///
   /// The secret is always right. [rejected] lists the positions in [files] that
-  /// do not fit it, which is a hint and not a proof: when no more than the
-  /// threshold are honest, forgers who cooperate can make an honest share look
-  /// wrong. An exception from [derivePublicKey] counts as a mismatch.
+  /// do not fit it, which is a hint and not a proof. One forged file cannot shift
+  /// the blame, but two or more can cancel out, by chance or on purpose, and make
+  /// an honest one look wrong. Honest files beyond the threshold make that
+  /// unlikely. An exception from [derivePublicKey] counts as a mismatch.
   ///
   /// Looks at [maxAttempts] combinations of each backup at most, and may derive
   /// a public key for each. By default these are all of them for up to 16 files,

@@ -199,8 +199,9 @@ final class RecoveryEngine {
   /// counts as a mismatch, because wrong candidates may not be valid keys.
   ///
   /// The secret is always right. [rejected] lists the positions that do not fit
-  /// it, which is a hint and not a proof: when no more than the threshold are
-  /// honest, forgers who cooperate can make an honest share look wrong.
+  /// it, which is a hint and not a proof. One forged share cannot shift the blame,
+  /// but two or more can cancel out, by chance or on purpose, and make an honest
+  /// share look wrong. Honest shares beyond the threshold make that unlikely.
   /// Looks at [maxAttempts] combinations of each backup at most. By default these
   /// are all of them for up to 16 shares, and 2000 for more. Consumes every
   /// share.
