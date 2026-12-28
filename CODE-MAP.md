@@ -46,6 +46,8 @@ tool/
   audit/accepted.txt        Faults that no test can notice, each with the reason.
   audit/fuzz.dart           Hostile files against the public API, for as long as you like.
   audit/timing.dart         Statistical test for run times that depend on secrets.
+  audit/browser.py          Runs the tests in a real browser.
+  audit/phone.py            Runs the tests and the memory search on a phone.
 ```
 
 Only the two libraries directly under `lib/` are meant for hosts. Both export the

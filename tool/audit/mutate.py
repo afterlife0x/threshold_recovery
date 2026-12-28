@@ -21,6 +21,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 
 ROOT = Path(__file__).resolve().parents[2]
 ACCEPTED = Path(__file__).with_name('accepted.txt')
@@ -77,6 +78,7 @@ def main():
             if not args.files or any(f in str(path) for f in args.files)
             for fault in faults(path)]
     local = threading.local()
+    endless = []
 
     with tempfile.TemporaryDirectory(prefix='mutate-') as folder:
         def workspace():
@@ -94,11 +96,12 @@ def main():
             process = subprocess.Popen(command, cwd=cwd, text=True, start_new_session=True,
                                        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
             try:
-                output, _ = process.communicate(timeout=30)
+                output, _ = process.communicate(timeout=limit)
             except subprocess.TimeoutExpired:
                 # The dart command runs in a child, which would go on forever.
                 os.killpg(process.pid, signal.SIGKILL)
                 process.communicate()
+                endless.append(cwd)
                 return False
             if process.returncode == 254:
                 return None  # Does not compile.
@@ -127,6 +130,15 @@ def main():
                 target.write_text(original)
             return outcome, (relative.as_posix(), what, before), number + 1
 
+        # Tests that fail anyway, or have too little time, would seem to notice
+        # every fault.
+        limit = 300
+        for name in ('lib/src/gf256.dart', 'lib/src/memory_browser.dart'):
+            first = (ROOT / name).read_text().split('\n')[0]
+            start = time.monotonic()
+            if not attempt((Path(name), 0, first, 'unchanged'))[0]:
+                raise SystemExit('The tests fail without any fault. Run tool/verify.py')
+            limit = min(limit, max(10, 4 * (time.monotonic() - start)))
         with concurrent.futures.ThreadPoolExecutor(args.jobs) as pool:
             results = list(pool.map(attempt, todo))
     accepted = collections.Counter(
@@ -140,7 +152,8 @@ def main():
         else:
             unexplained.append((fault, number))
     invalid = sum(outcome is None for outcome, _, _ in results)
-    print(f'{len(results)} faults: {len(results) - len(missed) - invalid} detected, '
+    print(f'{len(results)} faults: {len(results) - len(missed) - invalid} detected '
+          f'({len(endless)} by never finishing), '
           f'{len(missed) - len(unexplained)} accepted, {len(unexplained)} unexplained, '
           f'{invalid} do not compile')
     for (file, what, before), number in unexplained:

@@ -1,7 +1,8 @@
 name: Audit
 
 # Slower than verify.yml: breaks the library in hundreds of ways to check that
-# the tests notice, and feeds it hostile files with new random seeds.
+# the tests notice, feeds it hostile files with new random seeds and runs the
+# tests in real browsers.
 on:
   pull_request:
     paths: ['lib/**', 'test/**', 'tool/**', '.github/workflows/audit.yml']
@@ -32,6 +33,19 @@ jobs:
           node-version: 24
       - run: dart pub get --enforce-lockfile
       - run: python3 tool/audit/mutate.py --jobs 4
+  browsers:
+    timeout-minutes: 15
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dart-lang/setup-dart@cee4e449d4fea02e63936d7de06aebedcd436e91 # v1.9.0
+        with:
+          sdk: stable
+      - run: dart pub get --enforce-lockfile
+      - run: python3 tool/audit/browser.py google-chrome
+      - run: python3 tool/audit/browser.py firefox
   fuzz:
     timeout-minutes: 10
     runs-on: ubuntu-24.04

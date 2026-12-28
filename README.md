@@ -64,7 +64,7 @@ The v1 fixture in [the contract tests](test/sdk_test.dart) checks interpolation 
 python3 tool/verify.py
 ```
 
-The [verification script](tool/verify.py) resolves the lockfile and runs analysis, formatting, examples and contracts in the Dart VM and as compiled executables. One of them searches its own memory for leftover secrets. Node with Web Crypto runs the JavaScript build. This test host is separate from a real browser. The [audit guide](AUDIT.md#repeat-the-review) lists the slower checks. See [contributing](CONTRIBUTING.md) for prerequisites. Use `--offline` with populated caches.
+The [verification script](tool/verify.py) resolves the lockfile and runs analysis, formatting, examples and contracts in the Dart VM and as compiled executables. One of them searches its own memory for leftover secrets. Node with Web Crypto runs the JavaScript build. The [audit guide](AUDIT.md#repeat-the-review) lists the slower checks and runs the same tests in a real browser or on a phone. See [contributing](CONTRIBUTING.md) for prerequisites. Use `--offline` with populated caches.
 
 ## Use in another project
 

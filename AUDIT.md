@@ -123,6 +123,9 @@ build/fuzz 1 20 & build/fuzz 2 20 & wait          # Seed and seconds
 
 dart compile exe tool/audit/timing.dart -o build/timing
 build/timing 5                        # Seconds. Alone, on an idle computer
+
+python3 tool/audit/browser.py google-chrome       # Or firefox
+python3 tool/audit/phone.py DEVICE --release      # "flutter devices" lists them
 ```
 
 `mutate.py` fails if the tests miss a fault that `tool/audit/accepted.txt` does not
@@ -130,7 +133,7 @@ explain. Read that list too: every line is a claim that a fault is harmless.
 
 CI runs `verify.py` on Linux, macOS and Windows with Dart 3.5.0 and with stable.
 For every pull request that changes code, and once a week, it also runs the fault
-injection and the fuzzer with new seeds.
+injection, the fuzzer with new seeds and the tests in Chrome and Firefox.
 
 ## Last results
 
@@ -139,6 +142,9 @@ injection and the fuzzer with new seeds.
 | Check | Result |
 |---|---|
 | `verify.py` | Passes in the VM, as a native executable and as JavaScript |
+| `browser.py` | Passes in Chromium 159 as JavaScript and as WebAssembly |
+| `phone.py`, iOS 27.2 simulator, debug build | Passes, including the memory search |
+| `phone.py`, Android 15 emulator, release build for arm64 | Passes, including the memory search |
 | Fault injection | 576 faults: 520 detected, 29 do not compile, 27 explained in `accepted.txt`, none unexplained |
 | Fuzzing, 3 seeds of 55 seconds | 2,727,312 files and 649,244 sets: no undocumented error, no wrong key |
 | Timing, 6 seconds for each function | \|t\| of 1.7 or less for the library and 0.1 for the control without a leak. The one that leaks on purpose gives 35,385 |
@@ -147,6 +153,6 @@ injection and the fuzzer with new seeds.
 | Official SLIP-39 vectors | The digest of all 15 valid vectors is right when computed with this arithmetic |
 | Slowest search of `recoverRobust` | 0.7 seconds for 16 files, 18 seconds for 255, plus the key derivations |
 
-Not tested: phones, real browsers, WebAssembly and other processors. The searches
-for timing differences and leftover memory only cover the computer above. CI repeats
-the memory search on Linux.
+Not tested: physical phones, Safari, and run times on other processors. The search
+for timing differences only covers the computer above. CI repeats the memory search
+on Linux and macOS.

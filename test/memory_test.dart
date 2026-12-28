@@ -1,5 +1,6 @@
 // Reads this process's own memory after everything was wiped and looks for what
-// should be gone. Runs on macOS and Linux as a native executable.
+// should be gone. Runs on macOS and Linux as a native executable, and on phones
+// with tool/audit/phone.py.
 import 'dart:convert';
 import 'dart:ffi';
 import 'dart:io';
@@ -59,7 +60,8 @@ List<int> _count(List<Uint8List> patterns) {
     (starts[start] ??= []).add(which);
   }
   final hits = List.filled(patterns.length, 0);
-  (Platform.isMacOS ? _macRegions : _linuxRegions)((start, size, load) {
+  final apple = Platform.isMacOS || Platform.isIOS;
+  (apple ? _macRegions : _linuxRegions)((start, size, load) {
     for (var offset = 0; offset < size; offset += _chunk) {
       final from = start + offset;
       if (from < own + _chunk + _length && own < from + _chunk + _length) {
@@ -119,22 +121,40 @@ void _macRegions(_Visitor visit) {
 }
 
 void _linuxRegions(_Visitor visit) {
-  final memory = File('/proc/self/mem').openSync();
   for (final line in File('/proc/self/maps').readAsLinesSync()) {
     final parts = line.split(RegExp('[ -]+'));
     if (!parts[2].startsWith('rw')) continue;
     final start = int.parse(parts[0], radix: 16);
-    visit(start, int.parse(parts[1], radix: 16) - start, (from, length) {
-      try {
-        memory.setPositionSync(from);
-        final view = _window.asTypedList(length);
-        return memory.readIntoSync(view) == length;
-      } on FileSystemException {
-        return false;
-      }
-    });
+    visit(start, int.parse(parts[1], radix: 16) - start,
+        Platform.isAndroid ? _loadOnAndroid : _loadOnLinux);
   }
-  memory.closeSync();
+}
+
+final _memory = File('/proc/self/mem').openSync();
+
+bool _loadOnLinux(int from, int length) {
+  try {
+    _memory.setPositionSync(from);
+    return _memory.readIntoSync(_window.asTypedList(length)) == length;
+  } on FileSystemException {
+    return false;
+  }
+}
+
+/// Released apps may not open /proc/self/mem on Android, not even their own.
+final _read = _process.lookupFunction<
+    IntPtr Function(Int, Pointer<Size>, UnsignedLong, Pointer<Size>,
+        UnsignedLong, UnsignedLong),
+    int Function(
+        int, Pointer<Size>, int, Pointer<Size>, int, int)>('process_vm_readv');
+final _spans = _malloc(4 * sizeOf<Size>()).cast<Size>();
+
+bool _loadOnAndroid(int from, int length) {
+  // Two pairs of an address and a length: where to and where from.
+  _spans[0] = _window.address;
+  _spans[1] = _spans[3] = length;
+  _spans[2] = from;
+  return _read(pid, _spans, 1, _spans + 2, 1, 0) == length;
 }
 
 Object? _garbage;

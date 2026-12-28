@@ -27,5 +27,5 @@ Hardening. Files keep the version-one format and older shares stay readable.
 * Wipe every writable file even if another one is read-only, and refuse read-only
   buffers on native platforms as browsers already did.
 * Need no package at run time.
-* Add fault injection, fuzzing and timing tools, and vectors from other
-  implementations.
+* Add fault injection, fuzzing and timing tools, scripts for real browsers and
+  phones, and vectors from other implementations.
