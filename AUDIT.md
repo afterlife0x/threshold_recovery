@@ -145,7 +145,7 @@ injection and the fuzzer with new seeds.
 | Memory search | 12 of 12 runs find nothing. With the working buffers in the managed heap, 5 of 6 runs find copies |
 | One random bit flipped while sharing | `split` stops in 2000 of 2000 runs |
 | Official SLIP-39 vectors | The digest of all 15 valid vectors is right when computed with this arithmetic |
-| Slowest search of `recoverRobust` | 0.6 seconds for 16 files, 17 seconds for 255, plus the key derivations |
+| Slowest search of `recoverRobust` | 0.7 seconds for 16 files, 18 seconds for 255, plus the key derivations |
 
 Not tested: phones, real browsers, WebAssembly and other processors. The searches
 for timing differences and leftover memory only cover the computer above. CI repeats

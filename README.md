@@ -52,7 +52,7 @@ Each byte uses a polynomial over GF(256) with modulus 0x11b. The label is visibl
 
 `engine.dart` exposes the lower-level `RecoveryEngine` and `RecoveryShare` for hosts that implement their own identity policy. Its raw combination operation omits the public-key check. On native platforms the SDK works on keys and shares outside the managed heap and wipes them. What it returns is ordinary memory, which the garbage collector may copy. Use it and wipe it soon. Strings and other buffers of the host can also leave copies, and browsers manage all memory themselves.
 
-The methods return futures but work synchronously. With forged files `recoverRobust` took up to 0.6 seconds for 16 files and 17 seconds for 255 on an Apple M1, plus one key derivation for each combination it tries. Measure on the target device and use another isolate if needed. `Isolate.run` copies the buffers that its closure uses, and the SDK consumes the copies: wipe the originals yourself.
+The methods return futures but work synchronously. With forged files `recoverRobust` took up to 0.7 seconds for 16 files and 18 seconds for 255 on an Apple M1, plus one key derivation for each combination it tries. Measure on the target device and use another isolate if needed. `Isolate.run` copies the buffers that its closure uses, and the SDK consumes the copies: wipe the originals yourself.
 
 The v1 fixture in [the contract tests](test/sdk_test.dart) checks interpolation and serialization independently of the current writer. This preview makes no compatibility claim for other Shamir file formats.
 
