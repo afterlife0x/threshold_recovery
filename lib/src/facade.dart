@@ -50,14 +50,15 @@ abstract final class ThresholdRecovery {
       memory.zeroize(secret);
       throw ArgumentError('derivePublicKey needs an expectedPublicKey');
     }
-    final shares = RecoveryEngine(derivePublicKey: derivePublicKey)._split(
+    final engine = RecoveryEngine(derivePublicKey: derivePublicKey);
+    final shares = memory.withSteadyTiming(() => engine._split(
         secret,
         threshold,
         total,
         label,
         expectedPublicKey,
         formatVersion,
-        memory.secretBuffer);
+        memory.secretBuffer));
     final files = <Uint8List>[];
     try {
       for (final share in shares) {
@@ -101,11 +102,13 @@ abstract final class ThresholdRecovery {
       } finally {
         _consume(files);
       }
-      secret = engine._combine(shares);
-      if (!engine.verifyReconstructedSecret(secret, expected)) {
-        throw const IdentityMismatch();
-      }
-      return Uint8List.fromList(secret);
+      return memory.withSteadyTiming<Uint8List>(() {
+        final found = secret = engine._combine(shares);
+        if (!engine.verifyReconstructedSecret(found, expected)) {
+          throw const IdentityMismatch();
+        }
+        return Uint8List.fromList(found);
+      });
     } finally {
       memory.zeroize(secret);
       for (final share in shares) {

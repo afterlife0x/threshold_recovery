@@ -26,6 +26,8 @@ Hardening. Files keep the version-one format and older shares stay readable.
 * Lend the derivation callback a copy that it cannot use to alter the result.
 * Wipe every writable file even if another one is read-only, and refuse read-only
   buffers on native platforms as browsers already did.
+* Turn on Apple's data-independent timing during every split and recovery, on macOS
+  15.2, iOS 18.2 and later.
 * Need no package at run time.
 * Add fault injection, fuzzing and timing tools, scripts for real browsers and
   phones, and vectors from other implementations.

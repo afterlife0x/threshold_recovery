@@ -1,12 +1,14 @@
 // Reads this process's own memory after everything was wiped and looks for what
 // should be gone. Runs on macOS and Linux as a native executable, and on phones
 // with tool/audit/phone.py.
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:ffi';
 import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:threshold_recovery/engine.dart';
 import 'package:threshold_recovery/src/gf256.dart';
 import 'package:threshold_recovery/src/hedged_random.dart';
 import 'package:threshold_recovery/src/sha256.dart';
@@ -363,6 +365,94 @@ void _internals() {
   _expectNone('hedged randomness', traces);
 }
 
+/// Notes the state of Apple's timing switch whenever the engine reads it.
+final class _Watched extends ListBase<RecoveryShare> {
+  _Watched(this._shares, this._note);
+  final List<RecoveryShare> _shares;
+  final void Function() _note;
+
+  @override
+  int get length {
+    _note();
+    return _shares.length;
+  }
+
+  @override
+  set length(int value) => _shares.length = value;
+
+  @override
+  RecoveryShare operator [](int index) => _shares[index];
+
+  @override
+  void operator []=(int index, RecoveryShare value) => _shares[index] = value;
+}
+
+/// Every operation on a secret has data-independent timing on systems that offer
+/// it, and leaves the thread of the host as it was, also after an error.
+Future<void> _steadyTiming() async {
+  if (!_process.providesSymbol('timingsafe_enable_if_supported')) return;
+  final enable = _process.lookupFunction<Uint64 Function(), int Function()>(
+      'timingsafe_enable_if_supported');
+  final restore =
+      _process.lookupFunction<Void Function(Uint64), void Function(int)>(
+          'timingsafe_restore_if_supported');
+  int state() {
+    final before = enable();
+    restore(before);
+    return before;
+  }
+
+  final outside = state();
+  final inside = <int>[];
+  Uint8List identity(Uint8List key) {
+    inside.add(state());
+    return Uint8List.fromList(key);
+  }
+
+  final key = _key();
+  final engine = RecoveryEngine(derivePublicKey: identity);
+  Future<List<Uint8List>> split() => ThresholdRecovery.split(
+      secret: Uint8List.fromList(key),
+      threshold: 2,
+      total: 2,
+      expectedPublicKey: key,
+      derivePublicKey: identity);
+  final wrong = Uint8List(32);
+  final work = <String, Future<Object> Function()>{
+    'split': split,
+    'recover': () async => ThresholdRecovery.recover(
+        files: await split(),
+        expectedPublicKey: key,
+        derivePublicKey: identity),
+    'recoverRobust': () async => ThresholdRecovery.recoverRobust(
+        files: await split(),
+        expectedPublicKey: key,
+        derivePublicKey: identity),
+    'splitSecret': () => engine.splitSecret(
+        secret: Uint8List.fromList(key),
+        threshold: 2,
+        totalShares: 2,
+        userLabel: '',
+        expectedPublicKey: key),
+    'combineShares': () async => engine.combineShares(_Watched(
+        [...(await split()).map(RecoveryShare.fromBytes)],
+        () => inside.add(state()))),
+    'a rejected recovery': () async => _expectMismatch(() async =>
+        ThresholdRecovery.recover(
+            files: await split(),
+            expectedPublicKey: wrong,
+            derivePublicKey: identity)).then((_) => 0),
+  };
+  for (final MapEntry(key: name, value: run) in work.entries) {
+    inside.clear();
+    await run();
+    if (inside.isEmpty || inside.contains(outside) || state() != outside) {
+      throw StateError(
+          '$name: outside $outside, inside $inside, then ${state()}');
+    }
+  }
+}
+
 Future<void> main() async {
   // First show that the scanner finds every form, in both kinds of memory.
   final control = _key();
@@ -379,5 +469,6 @@ Future<void> main() async {
   await _publicApi(1);
   await _publicApi(2);
   _internals();
+  await _steadyTiming();
   print('PASS no secret or share survives in memory');
 }

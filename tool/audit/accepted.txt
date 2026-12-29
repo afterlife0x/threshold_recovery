@@ -18,6 +18,8 @@ lib/src/memory_native.dart | 1 becomes 2 | final memory = nativeCalloc(length, 1
 lib/src/memory_native.dart | 0 becomes 1 | buffer[0] = 0; | memset overwrites it. Only the attempt to write matters
 lib/src/memory_native.dart | 0 becomes 1 | if (length == 0) return Uint8List(0); | Nothing reads a buffer that was requested empty
 lib/src/memory_native.dart | check removed | if (length == 0) return Uint8List(0); | Only some C libraries return null for an empty buffer
+lib/src/memory_native.dart | true becomes false | isLeaf: true), | The same call, a little slower
+lib/src/memory_native.dart | true becomes false | isLeaf: true), | The same
 lib/src/recovery_share.dart | 0 becomes 1 | final version = bytes.isEmpty ? 0 : bytes[0]; | The length check refuses an empty file anyway
 lib/src/recovery_share.dart | + becomes - | if (bytes.length < start + points + 32) { | The next check compares the exact length
 lib/src/engine.dart | 256 becomes 257 | backupId[i] = system.nextInt(256); | Slightly more zeros in a public value
@@ -41,3 +43,7 @@ lib/src/engine.dart | call removed | share.dispose(); | The same
 lib/src/engine.dart | false becomes true | var found = false; | Every attempt sets it, and without one there is no secret
 lib/src/facade.dart | call removed | memory.zeroize(file); | Writing a valid share does not fail
 lib/src/memory_native.dart | check removed | if (memory == nullptr) throw OutOfMemoryError(); | Memory does not run out in a test
+
+# Apple's timing switch. Each of these is noticed on the other system
+lib/src/memory_native.dart | check removed | if (!system.providesSymbol("timingsafe_restore_if_supported")) return null; | Every recent macOS has the switch. Linux notices
+lib/src/memory_native.dart | call removed | timing.restore(before); | Linux never gets here. macOS notices

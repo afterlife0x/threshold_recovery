@@ -48,8 +48,8 @@ final class RecoveryEngine {
     Uint8List? expectedPublicKey,
     int formatVersion = 2,
   }) async =>
-      _split(secret, threshold, totalShares, userLabel, expectedPublicKey,
-          formatVersion, Uint8List.new);
+      memory.withSteadyTiming(() => _split(secret, threshold, totalShares,
+          userLabel, expectedPublicKey, formatVersion, Uint8List.new));
 
   List<RecoveryShare> _split(
     Uint8List secret,
@@ -142,7 +142,7 @@ final class RecoveryEngine {
 
   /// Consumes every supplied share, even duplicates, extras and invalid sets.
   Future<Uint8List> combineShares(List<RecoveryShare> shares) async =>
-      _release(_combine(shares));
+      memory.withSteadyTiming(() => _release(_combine(shares)));
 
   Uint8List _combine(List<RecoveryShare> shares) {
     Uint8List? points;
@@ -209,7 +209,15 @@ final class RecoveryEngine {
     List<RecoveryShare> shares,
     Uint8List expectedPublicKey, {
     int? maxAttempts,
-  }) async {
+  }) async =>
+      memory.withSteadyTiming(
+          () => _combineRobust(shares, expectedPublicKey, maxAttempts));
+
+  ({Uint8List secret, List<int> rejected}) _combineRobust(
+    List<RecoveryShare> shares,
+    Uint8List expectedPublicKey,
+    int? maxAttempts,
+  ) {
     try {
       if (derivePublicKey == null) {
         throw UnsupportedError("Configure a chain-specific public-key deriver");

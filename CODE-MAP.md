@@ -21,7 +21,7 @@ lib/
     choices.dart            Which combinations robust recovery tries.
     exceptions.dart         Every typed error.
     memory.dart             secretBuffer and zeroize. Selects one of the next two files.
-    memory_native.dart      Native memory through the C library.
+    memory_native.dart      Native memory and steady timing through the C library.
     memory_browser.dart     Managed memory, for JavaScript and Wasm.
 
 docs/format.md              Complete description of the share files.
